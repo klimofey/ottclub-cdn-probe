@@ -117,3 +117,35 @@ class TestAggregation:
 
     def test_empty_input(self):
         assert aggregate_by_network([]) == []
+
+
+MEDIA_WITH_PORT = """#EXTM3U
+#EXT-X-TARGETDURATION:10
+#EXTINF:10.000000,
+http://203.0.113.10:80/iptv/TOKEN/404/1700000000000.ts?md5=SynthKey0one-ABCDEF_01
+#EXTINF:10.000000,
+http://203.0.113.20:8080/iptv/TOKEN/404/1700000010000.ts?md5=SynthKey0two_ABCDEF-02
+"""
+
+
+class TestSegmentsWithPort:
+    """Since November 2026 the provider writes the port into segment URLs."""
+
+    def test_segments_with_a_port_are_parsed(self):
+        segments, target = parse_media_playlist(MEDIA_WITH_PORT)
+        assert [s.ip for s in segments] == ["203.0.113.10", "203.0.113.20"]
+        assert [s.port for s in segments] == [":80", ":8080"]
+        assert target == 10
+
+    def test_the_edge_keeps_its_own_port(self):
+        first, second = parse_media_playlist(MEDIA_WITH_PORT)[0]
+        assert first.url_for(ip=second.ip, md5="K", port=second.port) == (
+            "http://203.0.113.20:8080/iptv/TOKEN/404/1700000000000.ts?md5=K"
+        )
+
+    def test_segments_without_a_port_still_work(self):
+        segments, _ = parse_media_playlist(MEDIA)
+        assert [s.port for s in segments] == ["", ""]
+        assert segments[0].url_for(ip="203.0.113.20", md5="K") == (
+            "http://203.0.113.20/iptv/TOKEN/404/1700000000000.ts?md5=K"
+        )

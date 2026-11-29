@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 # for the (edge, channel) pair rather than a signature of the segment. It is
 # identical across every segment a given edge serves for that channel.
 _SEGMENT_RE = re.compile(
-    r"^https?://(?P<ip>\d+\.\d+\.\d+\.\d+)"
+    r"^https?://(?P<ip>\d+\.\d+\.\d+\.\d+)(?P<port>:\d+)?"
     r"(?P<prefix>/.*/)"
     r"(?P<seg>\d+)\.ts\?md5=(?P<md5>[\w\-]+)\s*$"
 )
@@ -41,15 +41,16 @@ class Segment:
     seg_id: str
     md5: str
     duration: float
+    port: str = ""  # ":80" when the provider writes it (since November 2026), else ""
 
-    def url_for(self, ip: str, md5: str) -> str:
+    def url_for(self, ip: str, md5: str, port: str = "") -> str:
         """The same segment from a different edge, with that edge's key.
 
         Verified against the provider: a foreign md5 returns 401, the edge's
         own key returns 200. This is what lets every edge be measured on one
         identical segment, which is the only fair comparison.
         """
-        return f"http://{ip}{self.prefix}{self.seg_id}.ts?md5={md5}"
+        return f"http://{ip}{port}{self.prefix}{self.seg_id}.ts?md5={md5}"
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,7 @@ def parse_media_playlist(text: str) -> tuple[list[Segment], int]:
                     seg_id=match.group("seg"),
                     md5=match.group("md5"),
                     duration=pending or float(target),
+                    port=match.group("port") or "",
                 )
             )
     return segments, target

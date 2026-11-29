@@ -34,6 +34,7 @@ from .parsing import (
 class ChannelProbe:
     channel: Channel
     edges: dict[str, str] = field(default_factory=dict)  # ip -> md5
+    ports: dict[str, str] = field(default_factory=dict)  # ip -> ":80" or ""
     hits: Counter = field(default_factory=Counter)
     segment: Segment | None = None
     rounds: int = 0
@@ -92,6 +93,7 @@ def discover_channel(
             segments = []
         for segment in segments:
             probe.edges[segment.ip] = segment.md5
+            probe.ports[segment.ip] = segment.port
             probe.hits[segment.ip] += 1
         if segments:
             probe.segment = segments[0]
@@ -136,7 +138,8 @@ def measure_edge(
 
     try:
         with http.stream(
-            "GET", segment.url_for(ip=ip, md5=md5), timeout=config.EDGE_TIMEOUT
+            "GET", segment.url_for(ip=ip, md5=md5, port=probe.ports.get(ip, "")),
+            timeout=config.EDGE_TIMEOUT,
         ) as response:
             ttfb = time.monotonic() - started
             if response.status_code != 200:

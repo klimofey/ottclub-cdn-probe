@@ -80,3 +80,16 @@ class TestMeasureUsesOwnKeys:
     def test_hit_counts_survive_for_weighting(self, probe):
         results = {r.ip: r.hits for r in measure_channel(FakeClient(), probe)}
         assert results == {"10.0.0.1": 5, "10.0.0.2": 3}
+
+
+class TestMeasureKeepsEdgePort:
+    """Since November 2026 segment URLs carry a port; an edge is asked on its own port."""
+
+    def test_edge_port_is_used(self, probe):
+        probe.ports = {"10.0.0.1": "", "10.0.0.2": ":80"}
+        client = FakeClient()
+        measure_channel(client, probe)
+        assert client.requested == [
+            "http://10.0.0.1/iptv/TOKEN/100/999.ts?md5=KEY-A",
+            "http://10.0.0.2:80/iptv/TOKEN/100/999.ts?md5=KEY-B",
+        ]
